@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
-        with: { ref: 29ae79c95172cfa58e1b4dc3cba2808d24cdcc2b, persist-credentials: false }
+        with: { ref: c8eb0ef847f68259336df1217b295aa772ae99d9, persist-credentials: false }
       - uses: actions/checkout@v7
         with: { path: ours, persist-credentials: false }
       - uses: actions/setup-node@v6
