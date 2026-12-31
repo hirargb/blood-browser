@@ -1,0 +1,32 @@
+name: Flag review, the three open checks
+on:
+  push:
+    branches: [webgl-flag-review2]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  again:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v7
+        with: { path: b, run-id: 53002989234, github-token: '${{ github.token }}' }
+      - run: chmod +x b/*/blood-browser && sudo apt-get install -y -qq fonts-liberation >/dev/null
+      - name: DevTools suite, main and flag, with names, three times
+        run: |
+          R=$PWD; git worktree add -q /tmp/main 9c506754218e68f97ae8f6f254641bc4c00d6dac
+          for T in $R /tmp/main; do (cd $T/tests/cdp && npm ci --ignore-scripts --no-audit --no-fund >/dev/null); done
+          for i in 1 2 3; do echo "== main $i"; (cd /tmp/main/tests/cdp; node run.mjs --browser $R/b/review-main/blood-browser --quiet 2>&1 | tail -30); echo "== flag build $i"; (cd $R/tests/cdp; node run.mjs --browser $R/b/review-flag/blood-browser --quiet 2>&1 | tail -30); done
+      - name: Help text and its generated page
+        if: always()
+        run: |
+          echo "== main"; (cd /tmp/main; node tools/docs/reference.mjs --bin $GITHUB_WORKSPACE/b/review-main/blood-browser 2>&1 | head -70); echo "== flag"; node tools/docs/reference.mjs --bin $PWD/b/review-flag/blood-browser 2>&1 | head -70
+      - name: The heaviest page of issue 206 while the machine is busy
+        if: always()
+        run: |
+          for i in 1 2 3 4 5 6 7 8; do yes >/dev/null & done; node proof/page206.mjs b/review-flag/blood-browser 150 --disable-webgl-draw-time-limit; kill $(jobs -p)

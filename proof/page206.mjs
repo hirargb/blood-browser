@@ -8,6 +8,6 @@ try {
   const w = new WebSocket(v.webSocketDebuggerUrl); await new Promise(r => w.onopen = r); let n = 0; const P = new Map(); w.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { P.get(d.id)(d); P.delete(d.id) } };
   const say = (method, params = {}, sessionId) => new Promise(r => { P.set(++n, r); w.send(JSON.stringify({ id: n, method, params, sessionId })) });
   const { result: { targetId } } = await say("Target.createTarget", { url: `http://127.0.0.1:${site.address().port}/?iters=${iters}` }), { result: { sessionId: s } } = await say("Target.attachToTarget", { targetId, flatten: true });
-  let R; for (let i = 0; i < 600 && !R; i++) { await wait(200); R = (await say("Runtime.evaluate", { expression: "window.result && JSON.stringify(window.result)", returnByValue: true }, s)).result?.result?.value }
+  let R; for (let i = 0; i < 3000 && !R; i++) { await wait(200); R = (await say("Runtime.evaluate", { expression: "window.result && JSON.stringify(window.result)", returnByValue: true }, s)).result?.result?.value }
   const F = JSON.parse(R); console.log(JSON.stringify({ iters: +iters, flags: flags.join(" "), painted: F.map(f => f.painted), errors: [...new Set(F.map(f => f.glError))], ms: F.map(f => f.ms) }));
 } finally { b.kill(); site.close() }
