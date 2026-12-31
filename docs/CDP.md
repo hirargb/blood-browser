@@ -13,7 +13,7 @@ It connects by the bare `ws://` address, by HTTP discovery, by the full browser 
 
 Pages get 60 frames a second, as on a screen. Tests that wait for frames, like Playwright before each click, can start the browser with `--disable-frame-rate-limit`: `requestAnimationFrame` callbacks, animations and observers then run up to 1000 times a second, each still in a whole frame with its own time stamp. Animations take as long as before. A page that animates all the time uses more CPU.
 
-A WebGL draw is cut off after 1.2 seconds, or 350 ms once its canvas has drawn for 2.4 seconds, so a heavy scene can come out differently on a slow or busy machine. To render pages you trust frame by frame, start the browser with `--disable-webgl-draw-time-limit`. Each draw then has only the instruction budget, the same for every draw, and one page may keep a core busy for longer.
+A WebGL draw is cut off after 1.2 seconds, or 350 ms once its canvas has drawn for 2.4 seconds, so a heavy scene can come out differently on a slow or busy machine. To render pages you trust frame by frame, start the browser with `--disable-webgl-draw-time-limit`. A draw then has no time limit of its own, only the instruction budget, which is the same for every draw. A draw that uses it up is still cut off: `getError()` returns `OUT_OF_MEMORY`, without a console warning. An animation callback still has 5 seconds, a step of virtual time 2 seconds and `Runtime.evaluate` its `timeout`; a draw that is running when they end is cut off too. One page may keep a core busy for longer.
 
 ## PDF headers and footers
 

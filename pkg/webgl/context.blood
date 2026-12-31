@@ -43,8 +43,7 @@ pub struct Context {
     /// Time all draws took.
     spent: u64 = 0
     pub deadline_ns: u64 = 0
-    /// No wall-clock limit for a draw, and the same instruction budget for each: what is drawn does not
-    /// depend on the speed of the machine. `deadline_ns` still counts.
+    /// A draw has no time limit of its own, and each has the same instruction budget. `deadline_ns` still counts.
     pub untimed: bool = false
     /// A renderer limit truncated a draw; used to emit one warning per context.
     pub draw_cut_off: bool = false

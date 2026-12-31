@@ -229,7 +229,7 @@ test "an untimed canvas has the same instruction budget for every draw and no ti
     // The deadline of the script around it still ends a draw, and is not reported as the renderer's limit.
     g.deadline_ns = 1
     let _ = call(mut g,"drawArrays",[4,0,3])
-    assert g.state.until == 1 && !g.draw_cut_off
+    assert g.error == 1285 && g.state.until == 1 && !g.draw_cut_off
 }
 
 test "hidden samples are not shaded, and the pixels are those of a shader that must run" {

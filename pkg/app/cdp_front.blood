@@ -146,7 +146,7 @@ priv struct CdpPageConfig {
     sandbox_targets: bool = false
     /// Frames don't wait for the ticks of a screen: `--disable-frame-rate-limit`.
     fast_frames: bool = false
-    /// No wall-clock limit for a WebGL draw: `--disable-webgl-draw-time-limit`.
+    /// WebGL draws have no time limit of their own: `--disable-webgl-draw-time-limit`.
     untimed_draws: bool = false
     width: u32 = 800
     height: u32 = 600
