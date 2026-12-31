@@ -1,0 +1,37 @@
+name: Flag proof on a Mac
+on:
+  push:
+    branches: [webgl-flag-mac]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: 29ae79c95172cfa58e1b4dc3cba2808d24cdcc2b, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { path: ours, persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: sysctl hw.memsize hw.ncpu; BLOOD_QUERY_V2_COLD=1 ./install.sh build --prefix "$RUNNER_TEMP/out"; "$RUNNER_TEMP/out/bin/blood-browser" --version
+      - name: One heavy scene, idle and busy
+        run: |
+          F=$RUNNER_TEMP/out/bin/blood-browser; X=--disable-webgl-draw-time-limit
+          all() { for L in 1 4 12; do echo "no flag:"; node ours/proof/draws.mjs $F $L 12; echo "flag:"; node ours/proof/draws.mjs $F $L 12 $X; done; }
+          echo "### idle"; all; for i in 1 2 3 4 5 6; do yes >/dev/null & done; echo "### busy"; all; kill $(jobs -p)
+      - name: Smoke
+        if: always()
+        run: node tests/smoke/smoke.mjs "$RUNNER_TEMP/out/bin/blood-browser" --js 2>&1 | tail -6
+      - name: DevTools suite, without and with the flag
+        if: always()
+        run: |
+          B=$RUNNER_TEMP/out/bin/blood-browser; cd tests/cdp && npm ci --ignore-scripts --no-audit --no-fund >/dev/null
+          printf '#!/bin/sh\nc=$1; shift\nexec %s "$c" --disable-webgl-draw-time-limit "$@"\n' "$B" > "$RUNNER_TEMP/with"; chmod +x "$RUNNER_TEMP/with"
+          node run.mjs --browser "$B" --quiet 2>&1 | tail -6; echo "== with"; node run.mjs --browser "$RUNNER_TEMP/with" --quiet 2>&1 | tail -6
+      - name: Unit tests of the touched files
+        if: always()
+        run: |
+          export PATH="$HOME/.blood/bin:$PATH"
+          for f in pkg/webgl/raster_tests.blood pkg/engine/web/webgl_tests.blood pkg/app/cdp_tests.blood pkg/app/reference_tests.blood; do echo "== $f"; blood test $f 2>&1 | tail -6; done
