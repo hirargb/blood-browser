@@ -1,0 +1,81 @@
+name: Flag review on the newest main
+on:
+  push:
+    branches: [webgl-flag-review3]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: main, ref: e5dd8a1b7c720b4e35166f8812aaafd174ea4ec1 }
+          - { name: flag, ref: 23d4555f82dafb2a85deebe669dcc2bd5709a3a9 }
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ matrix.ref }}', persist-credentials: false, fetch-depth: 0 }
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup && packaging/ci/provision-compiler-memory.sh
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld fonts-liberation binutils >/dev/null
+      - run: BLOOD_QUERY_V2_COLD=1 ./install.sh build --prefix "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v7
+        with: { name: 'review-${{ matrix.name }}', path: '${{ runner.temp }}/out/bin/blood-browser', retention-days: 5 }
+      - if: matrix.name == 'flag'
+        name: Permission rows
+        run: export PATH="$HOME/.blood/bin:$PATH"; python3 tools/thread-generated.py --check 2>&1 | tail -12; exit ${PIPESTATUS[0]}
+      - if: always() && matrix.name == 'flag'
+        name: Unit tests of the touched files, and the new test without the fix
+        run: |
+          export PATH="$HOME/.blood/bin:$PATH"; bad=0
+          for f in pkg/webgl/raster_tests.blood pkg/engine/web/webgl_tests.blood pkg/app/cdp_tests.blood pkg/app/reference_tests.blood pkg/engine/web/worker_tests.blood; do echo "== $f"; blood test $f > t.log 2>&1 || bad=1; tail -6 t.log; done
+          echo "== without the fix"; python3 - <<'P'
+          p='pkg/engine/web/webgl_dispatch.blood'; s=open(p).read(); assert s.count('state.untimed = untimed')==1; open(p,'w').write(s.replace('state.untimed = untimed','let _ = untimed'))
+          P
+          if blood test pkg/engine/web/webgl_tests.blood > t.log 2>&1; then echo "THE NEW TEST DOES NOT SEE THE FAULT"; bad=1; fi; tail -14 t.log; exit $bad
+  proof:
+    needs: build
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v7
+        with: { path: b }
+      - run: chmod +x b/*/blood-browser && sudo apt-get install -y -qq fonts-liberation >/dev/null; nproc; grep -m1 "model name" /proc/cpuinfo
+      - name: The page of issue 206, idle and busy
+        run: |
+          M=b/review-main/blood-browser; F=b/review-flag/blood-browser; X=--disable-webgl-draw-time-limit
+          all() { for I in 19 60 150; do echo "main:"; node proof/page206.mjs $M $I || echo "no result"; echo "flag build, no flag:"; node proof/page206.mjs $F $I || echo "no result"; echo "flag build, flag:"; node proof/page206.mjs $F $I $X || echo "no result"; done; }
+          echo "### idle"; all; for i in 1 2 3 4 5 6 7 8; do yes >/dev/null & done; echo "### busy"; all; kill $(jobs -p)
+      - name: Frames at 1920x1080, idle and busy
+        if: always()
+        run: |
+          F=b/review-flag/blood-browser; X=--disable-webgl-draw-time-limit
+          all() { for L in 1 12; do node proof/draws.mjs $F $L 12; node proof/draws.mjs $F $L 12 $X; done; }
+          echo "### idle"; all; for i in 1 2 3 4 5 6 7 8; do yes >/dev/null & done; echo "### busy"; all; kill $(jobs -p)
+      - name: Smoke
+        if: always()
+        run: node tests/smoke/smoke.mjs b/review-flag/blood-browser --js 2>&1 | tail -4; exit ${PIPESTATUS[0]}
+  devtools:
+    needs: build
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v7
+        with: { path: b }
+      - run: chmod +x b/*/blood-browser && sudo apt-get install -y -qq fonts-liberation >/dev/null; cd tests/cdp && npm ci --ignore-scripts --no-audit --no-fund >/dev/null
+      - name: DevTools suite, main, this build, and with the flag
+        run: |
+          cd tests/cdp; R=$PWD/../../b
+          printf '#!/bin/sh\nc=$1; shift\nexec %s "$c" --disable-webgl-draw-time-limit "$@"\n' "$R/review-flag/blood-browser" > /tmp/with; chmod +x /tmp/with
+          for i in 1 2; do for b in "$R/review-main/blood-browser" "$R/review-flag/blood-browser" /tmp/with; do echo "== $(basename $(dirname $b)) $(basename $b) $i"; node run.mjs --browser "$b" --quiet 2>&1 | tail -12; done; done
