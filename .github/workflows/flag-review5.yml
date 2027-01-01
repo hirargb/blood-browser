@@ -17,6 +17,6 @@ jobs:
       - uses: actions/download-artifact@v7
         with: { path: b, run-id: 53145647604, github-token: '${{ github.token }}' }
       - run: |
-          chmod +x b/*/blood-browser; R=$PWD; git worktree add -q /tmp/main e5dd8a1b7c720b4e35166f8812aaafd174ea4ec1
+          set +e; chmod +x b/*/blood-browser; R=$PWD; git worktree add -q /tmp/main e5dd8a1b7c720b4e35166f8812aaafd174ea4ec1
           echo "== main"; (cd /tmp/main; node tools/docs/reference.mjs --bin $R/b/review-main/blood-browser > /tmp/m.txt 2>&1; echo "exit $?"; head -c 1500 /tmp/m.txt; git status --short | head)
           echo "== flag"; node tools/docs/reference.mjs --bin $R/b/review-flag/blood-browser > /tmp/f.txt 2>&1; echo "exit $?"; head -c 1500 /tmp/f.txt; git status --short | head; git diff -- apps/web/content/docs/flags.mdx | head -40
