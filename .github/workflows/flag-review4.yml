@@ -1,0 +1,26 @@
+name: Flag review, the name of the failing protocol test
+on:
+  push:
+    branches: [webgl-flag-review4]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  names:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v7
+        with: { path: b, run-id: 53145647604, github-token: '${{ github.token }}' }
+      - run: chmod +x b/*/blood-browser && sudo apt-get install -y -qq fonts-liberation >/dev/null; cd tests/cdp && npm ci --ignore-scripts --no-audit --no-fund >/dev/null
+      - run: |
+          cd tests/cdp; R=$PWD/../../b
+          printf '#!/bin/sh\nc=$1; shift\nexec %s "$c" --disable-webgl-draw-time-limit "$@"\n' "$R/review-flag/blood-browser" > /tmp/with; chmod +x /tmp/with
+          for i in $(seq 20); do for n in main flag with; do b=$R/review-$n/blood-browser; [ $n = with ] && b=/tmp/with; node run.mjs --browser "$b" > o.txt 2>&1 || true; echo "RUN $n $i $(grep ^total: o.txt | cut -c1-20)"; grep ^FAIL o.txt | sed "s/^/$n: /" || true; done; done
